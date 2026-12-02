@@ -794,7 +794,8 @@ pub async fn get_system_fonts() -> Vec<String> {
     .unwrap_or_default()
 }
 
-/// Whether this install is able to replace its own binary.
+/// Whether this install is able to replace its own binary. In this fork the
+/// answer is always no; see `self_update_supported_for`.
 ///
 /// `tauri-plugin-updater` has exactly one install strategy on Linux: rename the
 /// downloaded file over the running executable. That works for an AppImage,
@@ -832,9 +833,10 @@ pub fn self_update_supported(app: AppHandle) -> bool {
     self_update_supported_for(is_appimage)
 }
 
-/// Only Linux is gated: there only an AppImage can be replaced in place.
-fn self_update_supported_for(is_appimage: bool) -> bool {
-    !cfg!(target_os = "linux") || is_appimage
+/// Fork: self-built copies never self-update, so the update dialog never
+/// contacts upstream's release feed. Rebuild from the fork to update.
+fn self_update_supported_for(_is_appimage: bool) -> bool {
+    false
 }
 
 #[tauri::command]
@@ -1605,16 +1607,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn only_linux_gates_self_update() {
-        // Windows runs the downloaded NSIS installer and macOS replaces the
-        // bundle, so neither may be gated; on Linux only an AppImage updates.
-        if cfg!(target_os = "linux") {
-            assert!(self_update_supported_for(true));
-            assert!(!self_update_supported_for(false));
-        } else {
-            assert!(self_update_supported_for(false));
-            assert!(self_update_supported_for(true));
-        }
+    fn self_update_is_disabled_in_fork() {
+        assert!(!self_update_supported_for(false));
+        assert!(!self_update_supported_for(true));
     }
 
     #[test]
