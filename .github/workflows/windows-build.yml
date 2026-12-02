@@ -1,0 +1,49 @@
+name: Windows Build (fork)
+
+# Builds an unsigned Windows installer and portable exe on demand.
+# No updater artifacts: they need upstream's private signing key.
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: install rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: cache rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: install frontend dependencies
+        run: npm ci
+
+      - name: build app
+        shell: bash
+        env:
+          NODE_OPTIONS: "--max_old_space_size=4096"
+        run: >
+          npm run tauri build --
+          --no-sign
+          --bundles nsis
+          --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: upload installer and portable exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: markpad-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/*.exe
+          if-no-files-found: error
+          retention-days: 7
